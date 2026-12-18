@@ -141,9 +141,9 @@ void TMP118::readTemperature() {
 	esp_err_t err = i2c_master_transmit_receive(devHandle, (uint8_t *)&cmdGetVal, sizeof(cmdGetVal),
 	                                            (uint8_t *)&rxBuff, sizeof(rxBuff), 1000);
 	if (err == ESP_OK) {
-		int16_t raw = be16toh(rxBuff);
+		// int16_t raw = be16toh(rxBuff);
 		// Calculate Temperature (16-bit resolution, 0.0078125°C per LSB)
-		ESP_LOGW(TAG, "Temp: %d mC, %.3f C", (raw * 125) / 16, raw * 0.0078125f);
+		// ESP_LOGI(TAG, "Temp: %d mC, %.3f C", (raw * 125) / 16, raw * 0.0078125f);
 	} else {
 		ESP_LOGE(TAG, "I2C read failed: %d", err);
 	}
