@@ -305,7 +305,7 @@ KvsResult processKvsCommand(const char *rq, size_t rqLen, char *reply, size_t re
 	if (0 == memcmp(rq, CmdKvsGetByIdx, KVS_CMD_LEN)) {
 		return readByIdx(part, nsp, rq + dataOffset, reply, replySz);
 	}
-	if (0 == memcmp(rq, CmdKvsGetByIdx, KVS_CMD_LEN)) {
+	if (0 == memcmp(rq, CmdKvsGetRange, KVS_CMD_LEN)) {
 		return readRange(part, nsp, rq + dataOffset, reply, replySz);
 	}
 	return KvsResult::Rejected;
