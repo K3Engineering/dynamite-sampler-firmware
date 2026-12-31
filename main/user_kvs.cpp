@@ -211,8 +211,8 @@ static KvsResult readRange(const char *partition, const char *nsp, const char *c
 		err = nvs_entry_next(&it);
 	}
 	static constexpr char hexChr[] = "0123456789ABCDEF";
-	reply[0] = hexChr[composedPairCount >> 4];
-	reply[1] = hexChr[composedPairCount & 0x0F];
+	reply[0] = hexChr[(composedPairCount + startIdx) >> 4];
+	reply[1] = hexChr[(composedPairCount + startIdx) & 0x0F];
 	nvs_release_iterator(it);
 	nvs_close(handle);
 	if (ESP_ERR_NVS_NOT_FOUND == err) {
