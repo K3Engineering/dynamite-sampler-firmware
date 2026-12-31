@@ -131,7 +131,7 @@ static KvsResult readByIdx(const char *partition, const char *nsp, const char *c
 	if (replySz <= USER_KVS_MAX_KEY_LEN + 10) {
 		return KvsResult::Rejected;
 	}
-	const size_t startNum = strtoul(cmd, nullptr, 16);
+	const size_t startIdx = strtoul(cmd, nullptr, 16);
 	nvs_handle_t handle = 0;
 	esp_err_t err = nvs_open_from_partition(partition, nsp, NVS_READONLY, &handle);
 	if (ESP_OK != err) {
@@ -139,7 +139,7 @@ static KvsResult readByIdx(const char *partition, const char *nsp, const char *c
 	}
 	nvs_iterator_t it = 0;
 	err = nvs_entry_find_in_handle(handle, NVS_TYPE_ANY, &it);
-	for (size_t i = 0; (ESP_OK == err) && (i < startNum); ++i) {
+	for (size_t i = 0; (ESP_OK == err) && (i < startIdx); ++i) {
 		err = nvs_entry_next(&it);
 	}
 	if (ESP_OK == err) {
@@ -168,10 +168,10 @@ static KvsResult readRange(const char *partition, const char *nsp, const char *c
 	if (ESP_OK != err) {
 		return kvsResultFromEspErr(err);
 	}
-	const size_t startNum = strtoul(cmd, nullptr, 16);
+	const size_t startIdx = strtoul(cmd, nullptr, 16);
 	nvs_iterator_t it = nullptr;
 	err = nvs_entry_find_in_handle(handle, NVS_TYPE_STR, &it);
-	for (size_t i = 0; (ESP_OK == err) && (i < startNum); ++i) {
+	for (size_t i = 0; (ESP_OK == err) && (i < startIdx); ++i) {
 		err = nvs_entry_next(&it);
 	}
 	size_t offset = 0;
