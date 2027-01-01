@@ -131,7 +131,7 @@ static KvsResult readByIdx(const char *partition, const char *nsp, const char *c
 	if (replySz <= USER_KVS_MAX_KEY_LEN + 10) {
 		return KvsResult::Rejected;
 	}
-	const size_t num = strtoul(cmd, nullptr, 16);
+	const size_t startIdx = strtoul(cmd, nullptr, 16);
 	nvs_handle_t handle = 0;
 	esp_err_t err = nvs_open_from_partition(partition, nsp, NVS_READONLY, &handle);
 	if (ESP_OK != err) {
@@ -139,7 +139,7 @@ static KvsResult readByIdx(const char *partition, const char *nsp, const char *c
 	}
 	nvs_iterator_t it = 0;
 	err = nvs_entry_find_in_handle(handle, NVS_TYPE_ANY, &it);
-	for (size_t i = 0; (ESP_OK == err) && (i < num); ++i) {
+	for (size_t i = 0; (ESP_OK == err) && (i < startIdx); ++i) {
 		err = nvs_entry_next(&it);
 	}
 	if (ESP_OK == err) {
@@ -156,15 +156,74 @@ static KvsResult readByIdx(const char *partition, const char *nsp, const char *c
 	nvs_close(handle);
 	return kvsResultFromEspErr(err);
 }
+
+static KvsResult readRange(const char *partition, const char *nsp, const char *cmd, char *reply,
+                           size_t replySz) {
+	// "N..." number in hex, null terminated
+	if (replySz <= USER_KVS_MAX_KEY_LEN + 10) {
+		return KvsResult::Rejected;
+	}
+	const size_t startIdx = strtoul(cmd, nullptr, 16);
+	if (startIdx > 1024 * 4) {
+		return KvsResult::Rejected;
+	}
+	nvs_handle_t handle = 0;
+	esp_err_t err = nvs_open_from_partition(partition, nsp, NVS_READONLY, &handle);
+	if (ESP_OK != err) {
+		return kvsResultFromEspErr(err);
+	}
+	nvs_iterator_t it = nullptr;
+	err = nvs_entry_find_in_handle(handle, NVS_TYPE_STR, &it);
+	for (size_t i = 0; (ESP_OK == err) && (i < startIdx); ++i) {
+		err = nvs_entry_next(&it);
+	}
+	size_t offset = 0;
+	while (ESP_OK == err) {
+		nvs_entry_info_t info;
+		err = nvs_entry_info(it, &info);
+		if (ESP_OK != err) {
+			break;
+		}
+		char val[USER_KVS_MAX_VAL_LEN + 1];
+		size_t valSz = sizeof(val);
+		err = nvs_get_str(handle, info.key, val, &valSz);
+		if (ESP_OK != err) {
+			break;
+		}
+		const size_t keyLen = strlen(info.key);
+		const size_t valLen = valSz - 1;           // valSz includes the null terminator
+		const size_t needed = keyLen + valLen + 2; // '\n' key '=' val
+		if (offset + needed > replySz) {
+			break; // Stop if this pair won't fit
+		}
+		reply[offset++] = '\n';
+		memcpy(reply + offset, info.key, keyLen);
+		offset += keyLen;
+		reply[offset++] = '=';
+		memcpy(reply + offset, val, valLen);
+		offset += valLen;
+		err = nvs_entry_next(&it);
+	}
+	nvs_release_iterator(it);
+	nvs_close(handle);
+
+	if (ESP_ERR_NVS_NOT_FOUND == err) {
+		if (offset < replySz) {
+			reply[offset] = '\n';
+		}
+		return KvsResult::Ok;
+	}
+	return kvsResultFromEspErr(err);
+}
 /*
-static bool debugLog() {
+static bool debugLog(const char *nameSpace) {
     nvs_handle_t handle = 0;
-    if (ESP_OK != nvs_open_from_partition(DYNA_PERSIST_PARTITION, FACTORY_NSPACE,
-                                          NVS_READONLY, &handle)) {
+    if (ESP_OK !=
+        nvs_open_from_partition(DYNA_PERSIST_PARTITION, nameSpace, NVS_READONLY, &handle)) {
         return false;
     }
     nvs_iterator_t it = 0;
-    esp_err_t err     = nvs_entry_find_in_handle(handle, NVS_TYPE_ANY, &it);
+    esp_err_t err = nvs_entry_find_in_handle(handle, NVS_TYPE_ANY, &it);
     while (ESP_OK == err) {
         nvs_entry_info_t info;
         err = nvs_entry_info(it, &info);
@@ -240,6 +299,9 @@ KvsResult processKvsCommand(const char *rq, size_t rqLen, char *reply, size_t re
 	}
 	if (0 == memcmp(rq, CmdKvsGetByIdx, KVS_CMD_LEN)) {
 		return readByIdx(part, nsp, rq + dataOffset, reply, replySz);
+	}
+	if (0 == memcmp(rq, CmdKvsGetRange, KVS_CMD_LEN)) {
+		return readRange(part, nsp, rq + dataOffset, reply, replySz);
 	}
 	return KvsResult::Rejected;
 }

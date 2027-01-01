@@ -145,6 +145,7 @@ constexpr char CmdKvsSet[KVS_CMD_LEN]{'S', 'E', 'T'};
 constexpr char CmdKvsGet[KVS_CMD_LEN]{'G', 'E', 'T'};
 constexpr char CmdKvsDelete[KVS_CMD_LEN]{'D', 'E', 'L'};
 constexpr char CmdKvsGetByIdx[KVS_CMD_LEN]{'I', 'D', 'X'};
+constexpr char CmdKvsGetRange[KVS_CMD_LEN]{'I', 'D', 'R'};
 
 constexpr char UserKvsFolderFactory = 'F';
 constexpr char UserKvsFolderUser = 'U';
