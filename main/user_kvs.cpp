@@ -163,21 +163,21 @@ static KvsResult readRange(const char *partition, const char *nsp, const char *c
 	if (replySz <= USER_KVS_MAX_KEY_LEN + 10) {
 		return KvsResult::Rejected;
 	}
+	const size_t startIdx = strtoul(cmd, nullptr, 16);
+	if (startIdx > 1024 * 4) {
+		return KvsResult::Rejected;
+	}
 	nvs_handle_t handle = 0;
 	esp_err_t err = nvs_open_from_partition(partition, nsp, NVS_READONLY, &handle);
 	if (ESP_OK != err) {
 		return kvsResultFromEspErr(err);
 	}
-	const size_t startIdx = strtoul(cmd, nullptr, 16);
 	nvs_iterator_t it = nullptr;
 	err = nvs_entry_find_in_handle(handle, NVS_TYPE_STR, &it);
 	for (size_t i = 0; (ESP_OK == err) && (i < startIdx); ++i) {
 		err = nvs_entry_next(&it);
 	}
 	size_t offset = 0;
-	size_t composedPairCount = 0;
-	reply[offset++] = '0';
-	reply[offset++] = '0';
 	while (ESP_OK == err) {
 		nvs_entry_info_t info;
 		err = nvs_entry_info(it, &info);
@@ -186,17 +186,15 @@ static KvsResult readRange(const char *partition, const char *nsp, const char *c
 		}
 		char val[USER_KVS_MAX_VAL_LEN + 1];
 		size_t valSz = sizeof(val);
-		esp_err_t strErr = nvs_get_str(handle, info.key, val, &valSz);
-		if (ESP_OK != strErr) {
-			err = strErr;
+		err = nvs_get_str(handle, info.key, val, &valSz);
+		if (ESP_OK != err) {
 			break;
 		}
 		const size_t keyLen = strlen(info.key);
-		const size_t valLen = valSz - 1; // valSz includes the null terminator
-		const size_t needed = sizeof('\n') + keyLen + sizeof('=') + valLen;
-		// Stop if this pair + final null terminator won't fit
+		const size_t valLen = valSz - 1;           // valSz includes the null terminator
+		const size_t needed = keyLen + valLen + 2; // '\n' key '=' val
 		if (offset + needed > replySz) {
-			break;
+			break; // Stop if this pair won't fit
 		}
 		reply[offset++] = '\n';
 		memcpy(reply + offset, info.key, keyLen);
@@ -204,19 +202,16 @@ static KvsResult readRange(const char *partition, const char *nsp, const char *c
 		reply[offset++] = '=';
 		memcpy(reply + offset, val, valLen);
 		offset += valLen;
-
-		if (++composedPairCount >= 255) {
-			break;
-		}
 		err = nvs_entry_next(&it);
 	}
-	static constexpr char hexChr[] = "0123456789ABCDEF";
-	reply[0] = hexChr[(composedPairCount + startIdx) >> 4];
-	reply[1] = hexChr[(composedPairCount + startIdx) & 0x0F];
 	nvs_release_iterator(it);
 	nvs_close(handle);
+
 	if (ESP_ERR_NVS_NOT_FOUND == err) {
-		err = ESP_OK;
+		if (offset < replySz) {
+			reply[offset] = '\n';
+		}
+		return KvsResult::Ok;
 	}
 	return kvsResultFromEspErr(err);
 }
